@@ -1155,6 +1155,8 @@ $(TARGETPFX)wingodot.o: ../win/godot/wingodot.cpp $(HACK_H)
 	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/wingodot.cpp
 $(TARGETPFX)godot_register_types.o: ../win/godot/godot_register_types.cpp
 	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/godot_register_types.cpp
+$(TARGETPFX)godot_resolvers.o: ../win/godot/godot_resolvers.cpp
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/godot_resolvers.cpp
 $(TARGETPFX)godot_game_manager.o: ../win/godot/godot_game_manager.cpp
 	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/godot_game_manager.cpp
 $(TARGETPFX)allmain.o: allmain.c $(HACK_H)

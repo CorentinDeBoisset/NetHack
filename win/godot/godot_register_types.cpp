@@ -1,6 +1,7 @@
 #include "godot_register_types.hpp"
 
 #include "godot_game_manager.hpp"
+#include "godot_resolvers.hpp"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/defs.hpp>
@@ -14,6 +15,11 @@ void initialize_libnethack_module(ModuleInitializationLevel p_level) {
 	}
 
 	GDREGISTER_CLASS(GDGameManager);
+	GDREGISTER_CLASS(QuestionResolver);
+	GDREGISTER_CLASS(TextResolver);
+	GDREGISTER_CLASS(ExtendedCommandResolver);
+	GDREGISTER_CLASS(PlayerSelectionResolver);
+	GDREGISTER_CLASS(MenuSelectionResolver);
 }
 
 void uninitialize_libnethack_module(ModuleInitializationLevel p_level) {
