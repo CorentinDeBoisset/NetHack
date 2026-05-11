@@ -133,7 +133,7 @@ endif  # clang-specific ends here
 
 ifdef MAKEFILE_SRC
 ifdef CPLUSPLUS_NEEDED
-CCXXFLAGS = -g -I../include -DNOTPARMDECL
+CCXXFLAGS += -g -I../include -DNOTPARMDECL
 CCXXFLAGS+=-Wall -Wextra -Wno-missing-field-initializers \
         -Wreturn-type -Wunused -Wformat -Wswitch -Wshadow -Wwrite-strings
 CCXXFLAGS+=-pedantic

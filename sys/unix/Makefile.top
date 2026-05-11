@@ -20,6 +20,8 @@ NHSROOT=.
 #	to execute things like 'data' and 'rumors'.)
 # MAKE = make
 
+CMAKE = cmake
+
 #	make NetHack (as opposite to variants or such)
 #PREFIX	 = /usr
 GAME     = nethack
@@ -129,6 +131,12 @@ LUA2NHTOP = ../../..
 LUABASELIB = liblua-$(LUA_VERSION).a
 TOPLUALIB = lib/lua/$(LUABASELIB)
 
+# Godot C++ extension
+GODOT_CPP_VERSION = 10.0.0-rc1
+GODOT_CPP_TOP = lib/godot-cpp-$(GODOT_CPP_VERSION)
+GODOT_API_VERSION = 4.6
+GODOT_CPP_CMAKE_FLAGS = -DGODOTCPP_API_VERSION=$(GODOT_API_VERSION) -DGODOTCPP_TARGET=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
 ALLDEP = $(PRECHECK) $(GAME) recover Guidebook $(VARDAT) spec_levs check-dlb
 
 # first target is also the default target for 'make' without any arguments
@@ -179,6 +187,15 @@ submodules/lua/lua.h:
 	git submodule init submodules/lua
 	git submodule update submodules/lua
 #	git submodule update --remote submodules/lua
+
+$(GODOT_CPP_TOP)/src/godot.cpp:
+	@echo "Please do 'make fetch-godot' in the top directory to obtain $(GODOT_CPP_TOP)"
+	@false
+
+godot_support: $(GODOT_CPP_TOP)/src/godot.cpp
+	( cd $(GODOT_CPP_TOP) ; \
+	  $(CMAKE) $(GODOT_CPP_CMAKE_FLAGS) ; \
+	  $(CMAKE) --build . -j8)
 
 # Note: many of the dependencies below are here to allow parallel make
 # to generate valid output
@@ -402,6 +419,12 @@ fetch-lua-http:
 	  tar zxf lua-$(LUA_VERSION).tar.gz && \
 	  rm -f lua-$(LUA_VERSION).tar.gz )
 
+fetch-godot:
+	( mkdir -p lib && cd lib && \
+	  curl -R https://codeload.github.com/godotengine/godot-cpp/tar.gz/refs/tags/$(GODOT_CPP_VERSION) -o godot-cpp-$(GODOT_CPP_VERSION).tar.gz && \
+	  tar zxf godot-cpp-$(GODOT_CPP_VERSION).tar.gz && \
+	  rm -f godot-cpp-$(GODOT_CPP_VERSION).tar.gz)
+
 #
 # This is not part of the dependency build hierarchy.
 # It requires an explicit "make fetch-docs".
@@ -485,6 +508,7 @@ clean: clean-lib clean-keep-lib
 
 clean-lib:
 	-( cd $(LUATOP) && $(MAKE) clean )
+	-( cd $(GODOT_CPP_TOP) && rm -rf build )
 
 clean-keep-lib:
 	( cd src ; $(MAKE) clean )

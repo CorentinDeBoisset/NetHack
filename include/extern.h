@@ -2396,8 +2396,8 @@ extern int getlock(void);
 extern const char *get_portable_device(void);
 #endif
 
-/* ### pcsys.c, windsys.c ### */
-#if defined(MICRO) || defined(WIN32)
+/* ### pcsys.c, windsys.c, wingodot.cpp ### */
+#if defined(MICRO) || defined(WIN32) || defined(GODOT_GRAPHICS)
 ATTRNORETURN extern void nethack_exit(int) NORETURN;
 #else
 #define nethack_exit exit

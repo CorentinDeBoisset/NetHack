@@ -19,6 +19,9 @@ extern void win_X11_init(int);
 #ifdef QT_GRAPHICS
 extern struct window_procs Qt_procs;
 #endif
+#ifdef GODOT_GRAPHICS
+extern struct window_procs godot_procs;
+#endif
 #ifdef GEM_GRAPHICS
 /*#include "wingem.h"*/
 #endif
@@ -107,6 +110,9 @@ static struct win_choices {
 #endif
 #ifdef QT_GRAPHICS
     { &Qt_procs, 0 CHAINR(0) },
+#endif
+#ifdef GODOT_GRAPHICS
+    { &godot_procs, 0 CHAINR(0) },
 #endif
 #ifdef GEM_GRAPHICS
     { &Gem_procs, win_Gem_init CHAINR(0) },

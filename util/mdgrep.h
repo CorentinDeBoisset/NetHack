@@ -257,6 +257,11 @@ static struct grep_var grep_vars[]={
 #else
 	{"X11_GRAPHICS", 0},
 #endif
+#if defined(GODOT_GRAPHICS)
+	{"GODOT_GRAPHICS", 1},
+#else
+	{"GODOT_GRAPHICS", 0},
+#endif
 #if defined(ZEROCOMP)
 	{"ZEROCOMP", 1},
 #else

@@ -40,7 +40,9 @@ ifndef WANT_WIN_TTY
 ifndef  WANT_WIN_CURSES
 ifndef   WANT_WIN_X11
 ifndef    WANT_WIN_QT
+ifndef     WANT_WIN_GODOT
 WANT_WIN_TTY=1
+endif
 endif
 endif
 endif
@@ -68,7 +70,11 @@ else
 ifdef    WANT_WIN_QT
 WANT_DEFAULT=Qt
 else
+ifdef    WANT_WIN_GODOT
+WANT_DEFAULT=Godot
+else
 # ? shouldn't be able to get here...
+endif
 endif
 endif
 endif
@@ -167,6 +173,15 @@ CPLUSPLUS_NEED20 = 1
 CPLUSPLUS_NEED_DEPSUPPRESS = 1
 endif   # WANT_WIN_QT6
 endif   # WANT_WIN_QT
+
+ifdef WANT_WIN_GODOT
+WINCFLAGS += -fPIC -DGODOT_GRAPHICS
+WINSRC += $(WINGODOTSRC)
+WINOBJ0 += $(WINGODOTOBJ)
+CPLUSPLUS_NEEDED = 1
+CPLUSPLUS_NEED20 = 1
+CCXXFLAGS += -I../$(GODOT_CPP_TOP)/include -I../$(GODOT_CPP_TOP)/gen/include
+endif   # WANT_WIN_GODOT
 
 ifeq "$(GIT)" "1"
 ifndef GITSUBMODULES

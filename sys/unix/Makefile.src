@@ -214,6 +214,7 @@ TARGET_CC = $(CC)
 TARGET_CFLAGS = $(CFLAGS) $(CSTD)
 TARGET_LINK = $(LINK)
 TARGET_LFLAGS = $(LFLAGS)
+TARGET_GAME_LFLAGS = $(GAME_LFLAGS)
 TARGET_CXX = $(CXX)
 TARGET_CXXFLAGS = $(CXXFLAGS)
 TARGET_LIBS = $(LIBS)
@@ -379,6 +380,15 @@ WINCURSESLIB = -lncurses
 #
 # some platforms need to build the support libraries
 # BUILDMORE = $(TARGETPFX)pdcurses.a
+
+# Godot-cpp settings
+GODOT_CPP_VERSION = 10.0.0-rc1
+GODOT_CPP_TOP = lib/godot-cpp-$(GODOT_CPP_VERSION)
+
+# files for a Godot port
+WINGODOTSRC = ../win/godot/wingodot.cpp ../win/godot/godot_game_manager.cpp ../win/godot/godot_register_types.cpp
+WINGODOTOBJ = ../$(GODOT_CPP_TOP)/bin/libgodot-cpp.macos.Release.universal.a \
+	$(TARGETPFX)wingodot.o $(TARGETPFX)godot_game_manager.o $(TARGETPFX)godot_register_types.o
 
 # any other strange libraries your system needs (for Sysunix only -- the more
 # specialized targets should already be right)
@@ -656,7 +666,7 @@ $(GAME):	pregame $(MAKEDEFS) $(LUALIB) $(WAVS) $(SYSTEM)
 
 Sysunix: $(HOSTOBJ) $(HOBJ) $(TARGET_HACKLIB) $(DATE_O) $(BUILDMORE) Makefile
 	@echo "Linking $(GAME)."
-	$(AT)$(TARGET_LINK) $(TARGET_LFLAGS) -o $(GAMEBIN) \
+	$(AT)$(TARGET_LINK) $(TARGET_LFLAGS) $(TARGET_GAME_LFLAGS) -o $(GAMEBIN) \
 		$(HOBJ) $(DATE_O) $(TARGET_HACKLIB) $(WINLIB) \
 		$(TARGET_LIBS) $(LUALIBS) $(AUTOLIBS)
 	@touch Sysunix
@@ -720,6 +730,10 @@ DUMB.Setup:	../include/extern.h
 
 $(LUALIB) ../include/nhlua.h:
 	@( cd .. ; $(MAKE) lua_support )
+
+../$(GODOT_CPP_TOP)/bin/libgodot-cpp.macos.Release.universal.a:
+	@( cd .. ; $(MAKE) godot_support )
+
 
 #	dependencies for makedefs and its outputs, which the util
 #	Makefile is responsible for keeping up to date
@@ -1137,6 +1151,12 @@ $(TARGETPFX)topl.o: ../win/tty/topl.c $(HACK_H) ../include/tcap.h \
 $(TARGETPFX)wintty.o: ../win/tty/wintty.c $(HACK_H) ../include/dlb.h \
 		../include/tcap.h ../include/wintty.h
 	$(TARGET_CC) $(TARGET_CFLAGS) -c -o $@ ../win/tty/wintty.c
+$(TARGETPFX)wingodot.o: ../win/godot/wingodot.cpp $(HACK_H)
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/wingodot.cpp
+$(TARGETPFX)godot_register_types.o: ../win/godot/godot_register_types.cpp
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/godot_register_types.cpp
+$(TARGETPFX)godot_game_manager.o: ../win/godot/godot_game_manager.cpp
+	$(TARGET_CXX) $(TARGET_CXXFLAGS) -c -o $@ ../win/godot/godot_game_manager.cpp
 $(TARGETPFX)allmain.o: allmain.c $(HACK_H)
 $(TARGETPFX)alloc.o: alloc.c $(CONFIG_H) ../include/nhlua.h
 $(TARGETPFX)apply.o: apply.c $(HACK_H)
