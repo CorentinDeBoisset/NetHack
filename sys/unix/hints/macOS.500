@@ -316,6 +316,7 @@ endif	# !WANT_WIN_QT
 ifdef WANT_WIN_GODOT
 GAME_LFLAGS=-dynamiclib -undefined dynamic_lookup -fvisibility=hidden
 override GAME=libnethack.dylib
+VARDATND0 += nhtiles.bmp rip.xpm nhsplash.xpm
 endif
 
 # prevent duplicate tile.o in WINOBJ

@@ -1,48 +1,59 @@
 #pragma once
 
 #include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/templates/hash_set.hpp>
 
-namespace godot {
+#include "godot_resolvers.hpp"
 
-class GDGameManager : public Node {
-	GDCLASS(GDGameManager, Node)
+namespace godot
+{
 
-private:
+class GDGameManager : public Node
+{
+    GDCLASS(GDGameManager, Node)
 
-protected:
-	static void _bind_methods();
+  private:
+    HashSet<int> window_ids;
 
-public:
-	GDGameManager();
-	~GDGameManager();
+  protected:
+    static void _bind_methods();
 
-	static GDGameManager* get_current_instance();
+  public:
+    GDGameManager();
+    ~GDGameManager();
 
-	void _process(double delta) override;
+    static GDGameManager *get_current_instance();
 
-	void start_game();
-	void store_input_event(int event, int mod);
+    void _process(double delta) override;
 
-	void request_yn(char *label);
-	void request_line(char *label);
-	void request_extended_command_line(char *label);
-	void request_player_selection();
+    void start_game();
 
-	void request_subwindow_init(winid id, int type);
-	void request_subwindow_clearing(winid id);
-	void request_subwindow_display(winid id, bool acknowledged_needed);
-	void request_subwindow_destroy(winid id);
+    void request_input(InputResolver *resolver);
+    void request_yn(QuestionResolver *resolver);
+    void request_line(TextResolver *resolver);
+    void request_extended_command_line(ExtendedCommandResolver *resolver);
+    void request_player_selection(PlayerSelectionResolver *resolver);
 
-	void request_start_menu(winid id);
-	void request_add_menu(winid id); // TODO: add other arguments
-	void request_end_menu(winid id, char* label);
-	void request_select_menu(winid id, int constraint);
+    int request_subwindow_creation(int type);
+    void request_subwindow_clearing(int window);
+    void request_subwindow_display(WindowAcknowledgementResolver *resolver);
+    void request_subwindow_destroy(int window);
 
-	void request_toggle_status(int property, bool enabled);
-	void request_update_status(int property, int value);
+    void request_start_menu(int window, int behavior_flags);
+    void request_add_menu(int window, const glyph_info *glyphinfo,
+                          const void *identifier, char ch, char gch,
+                          int attr, int clr, const char *str,
+                          unsigned int itemflags);
+    void request_end_menu(int window, const char *label);
+    void request_select_menu(int window, int constraint);
 
-	void request_print_glyph(int x, int y, int glyph, int background);
-	void request_print_text(char *content);
+    void request_toggle_status(int property, bool enabled);
+    void request_update_status(int property, int value);
+
+    void request_print_glyph(int window, int x, int y, int glyph,
+                             int background);
+    void request_print_text(int window, const char *content, bool bold);
+    void request_cursor_move(int window, int x, int y);
 };
 
 } // namespace godot

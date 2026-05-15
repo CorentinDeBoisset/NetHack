@@ -3,8 +3,12 @@
 /* Copyright (c) Corentin de Boisset, 2026                        */
 /* NetHack may be freely redistributed.  See license for details. */
 
-#include "wingodot.hpp"
+#include <chrono>
+#include <thread>
+
 #include "godot_game_manager.hpp"
+#include "godot_resolvers.hpp"
+#include "wingodot.hpp"
 
 extern "C" {
 #include "dlb.h"
@@ -44,12 +48,10 @@ NHGameInstance::start_game()
         discover = FALSE;
         wizard = FALSE;
 
-        // FIXME: this is probably not necessary
         choose_windows(DEFAULT_WINDOW_SYS);
 
         initoptions();
 
-        // FIXME: this is useless for this window port?
         init_nhwindows(0, argv);
 
         set_playmode();
@@ -85,6 +87,8 @@ NHGameInstance::start_game()
             u.uhp = -1; /* gome over indicator */
             return;
         } catch (const NHExit &) {
+            // Saving has already been handled.
+            // Nothing to do here
             return;
         }
     });
@@ -98,8 +102,8 @@ NHGameInstance::notify_end_from_game()
     this->exit_requested_from_game = true;
 }
 
-// Warning: This can wait indefinitely if the game is not in the shutdown
-// routine
+// Warning: This can wait indefinitely
+// if the game is not already in the shutdown routine
 void
 NHGameInstance::wait_game_termination()
 {
@@ -114,22 +118,41 @@ godot_raw_print(const char *str)
     godot::GDGameManager *game_manager =
         godot::GDGameManager::get_current_instance();
     if (game_manager) {
+        game_manager->request_print_text(-1, str, false);
     }
 }
 
 void
 godot_raw_print_bold(const char *str)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_print_text(-1, str, true);
+    }
 }
 
 void
 godot_curs(winid window, int x, int y)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_cursor_move(window, x, y);
+    }
 }
 
 void
 godot_putstr(winid window, int attr, const char *str)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_print_text(window, str, false);
+    }
 }
 
 void
@@ -143,11 +166,19 @@ godot_nhgetch(void)
 {
     godot::GDGameManager *game_manager =
         godot::GDGameManager::get_current_instance();
-    if (!game_manager) {
-        // No instance found, so we send the ESC code
-        return '\033';
+    if (game_manager) {
+        godot::InputResolver resolver;
+        resolver.set_options(false);
+        game_manager->request_input(&resolver);
+
+        int key;
+        int x, y, mod;
+        resolver.read_answer(&key, &x, &y, &mod);
+
+        return key;
     }
 
+    // No instance found, we send the ESC code
     return '\033';
 }
 
@@ -161,57 +192,139 @@ void
 godot_print_glyph(winid window, coordxy x, coordxy y,
                   const glyph_info *glyphinfo, const glyph_info *bkglyphinfo)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_print_glyph(window, x, y, glyphinfo->gm.tileidx,
+                                          bkglyphinfo->gm.tileidx);
+    }
 }
 
 char
 godot_yn_function(const char *query, const char *resp, char def)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        godot::QuestionResolver resolver;
+        resolver.set_options(query, resp, def);
+        game_manager->request_yn(&resolver);
+
+        char response;
+        resolver.read_answer(&response);
+        return response;
+    }
+
     return def;
 }
 
 void
 godot_getlin(const char *ques, char *input)
 {
-    input = "\033\000";
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        godot::TextResolver resolver;
+        resolver.set_options(ques);
+        game_manager->request_line(&resolver);
+
+        char *answer;
+        resolver.read_answer(&answer);
+        strncpy(input, answer, sizeof(input) - 1);
+        input[sizeof(input) - 1] = '\0';
+        return;
+    }
+
+    strncpy(input, "\033\000", sizeof(input) - 1);
 }
 
 int
 godot_get_ext_cmd(void)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        godot::ExtendedCommandResolver resolver;
+        game_manager->request_extended_command_line(&resolver);
+
+        int extended_command;
+        resolver.read_answer(&extended_command);
+        return extended_command;
+    }
+
     return -1;
 }
 
 void
 godot_player_selection(void)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        godot::PlayerSelectionResolver resolver;
+        game_manager->request_player_selection(&resolver);
+
+        char *name;
+        resolver.read_answer(&name, &flags.initrace, &flags.initrole,
+                             &flags.initgend, &flags.initalign);
+        if (name != nullptr) {
+            strncpy(svp.plname, name, sizeof(svp.plname) - 1);
+            svp.plname[sizeof(svp.plname) - 1] = '\0';
+            free(name);
+        }
+    }
 }
 
 void
 godot_display_file(const char *fname, boolean complain)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+    if (game_manager) {
+        int tmp_window = godot_create_nhwindow(NHW_TEXT);
+        // TODO: read the actual content of the file
+        godot_putstr(tmp_window, 0, "some file content");
+
+        godot::WindowAcknowledgementResolver resolver;
+        resolver.set_options(tmp_window);
+        game_manager->request_subwindow_display(&resolver);
+        resolver.read_answer();
+
+        godot_destroy_nhwindow(tmp_window);
+    }
 }
 
 void
-godot_update_inventory(int arg UNUSED)
+godot_update_inventory(int arg)
 {
+    if (iflags.perm_invent && !arg) {
+        repopulate_perminvent();
+    }
 }
 
 int
 godot_doprev_message(void)
 {
+    // TODO: scroll up on the msg window
     return 0;
 }
 
 void
 godot_update_positionbar(char *posbar)
 {
+    // no-op for now
 }
 
 void
 godot_init_nhwindows(int *argcp UNUSED, char **argv UNUSED)
 {
-    // no-op, since this port is owned by the gui and starts the game in a
-    // secondary thread
+    // no-op, since this port is owned by the gui and
+    // starts the game in a secondary thread
 }
 
 void
@@ -223,38 +336,65 @@ godot_exit_nhwindows(const char *str)
 winid
 godot_create_nhwindow(int type)
 {
-    int newid;
-    for (newid = 0; newid < MAXWIN; ++newid) {
-        if (wins[newid] == 0) {
-            break;
-        }
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        return game_manager->request_subwindow_creation(type);
     }
 
-    if (newid == MAXWIN) {
-        throw NHExit(1);
-    }
-
-    return newid;
+    return WIN_ERR;
 }
 
 void
 godot_clear_nhwindow(winid window)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_subwindow_clearing(window);
+    }
 }
 
 void
 godot_display_nhwindow(winid window, boolean blocking)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        if (blocking) {
+            godot::WindowAcknowledgementResolver resolver;
+            resolver.set_options(window);
+            game_manager->request_subwindow_display(&resolver);
+
+            resolver.read_answer();
+        } else {
+            game_manager->request_subwindow_display(nullptr);
+        }
+    }
 }
 
 void
 godot_destroy_nhwindow(winid window)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_subwindow_destroy(window);
+    }
 }
 
 void
 godot_start_menu(winid window, unsigned long mbehavior)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+    if (game_manager) {
+        game_manager->request_start_menu(window, mbehavior);
+    }
 }
 
 void
@@ -270,89 +410,134 @@ godot_add_menu(
     const char *str,        /* menu string */
     unsigned int itemflags) /* itemflags such as MENU_ITEMFLAGS_SELECTED */
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+
+    if (game_manager) {
+        game_manager->request_add_menu(window, glyphinfo, identifier, ch, gch,
+                                       attr, clr, str, itemflags);
+    }
 }
 
 void
 godot_end_menu(winid window, const char *prompt)
 {
+    godot::GDGameManager *game_manager =
+        godot::GDGameManager::get_current_instance();
+    if (game_manager) {
+        game_manager->request_end_menu(window, prompt);
+    }
 }
 
 int
 godot_select_menu(winid window, int how, menu_item **menu_list)
 {
+    // FIXME: implement this
     return -1;
 }
 
 void
 godot_status_init(void)
 {
+    // FIXME: implement this
 }
 
 void
 godot_status_update(int fldidx, genericptr_t ptr, int chg UNUSED, int percent,
                     int color, unsigned long *colormasks)
 {
+    // FIXME: implement this
 }
 
 void
 godot_nhbell(void)
 {
+    // no-op for now
 }
 
 void
 godot_mark_sync(void)
 {
+    // no-op for now
 }
 
 void
 godot_wait_synch(void)
 {
+    // no-op for now
 }
 
 void
 godot_delay_output(void)
 {
-    // sleep 50ms ?
+    // Can this be improved by communication with the GUI?
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
 }
 
 void
 godot_askname(void)
 {
+    char *name = (char *) malloc(sizeof(svp.plname) * sizeof(char));
+    godot_getlin("What is your name?", name);
+
+#ifdef SELECTSAVED
+    if (::iflags.wc2_selectsaved) {
+        char **saved = get_saved_games();
+        if (saved && *saved) {
+            // TODO: implement game loading menu
+        }
+        free_saved_games(saved);
+    }
+#endif
+
+    ::iflags.renameinprogress = TRUE;
+
+    strncpy(svp.plname, name, sizeof(svp.plname) - 1);
+    free(name);
+    svp.plname[sizeof(svp.plname) - 1] = '\0';
 }
 
 void
 godot_cliparound(int x, int y)
 {
+    // TODO: in second iteration
 }
 
 void
 godot_number_pad(int state)
 {
+    // TODO: in second iteration
 }
 
 void
 godot_suspend_nhwindows(const char *str)
 {
+    // Not implemented
 }
 
 void
 godot_resume_nhwindows(void)
 {
+    // Not implemented either
 }
 
 void
-godot_outrip(winid tmpwin, int how, time_t when)
+godot_outrip(winid window, int how, time_t when)
 {
+    // TODO: use custom display
+    genl_outrip(window, how, when);
 }
 
 void
 godot_preference_update(const char *pref)
 {
+    // TODO: update display preferences
 }
 
 char *
 godot_getmsghistory(boolean init)
 {
+    // TODO: use GDGameManager to get the message history
     char *result = 0;
     return result;
 }
@@ -360,12 +545,19 @@ godot_getmsghistory(boolean init)
 void
 godot_putmsghistory(const char *msg, boolean restoring_msghist)
 {
+    if (msg != nullptr) {
+        godot_putstr(WIN_MESSAGE, 0, msg);
+    }
 }
 
 win_request_info *
-godot_ctrl_nhwindow(winid window UNUSED, int request, win_request_info *wri)
+godot_ctrl_nhwindow(winid window UNUSED, int request UNUSED,
+                    win_request_info *wri UNUSED)
 {
-    return wri;
+    // TODO: This is used to manage settings of windows
+    // I.e to control a permanent inventory
+
+    return (win_request_info *) 0;
 }
 
 /* Interface definition used in windows.c */
@@ -445,7 +637,7 @@ struct window_procs godot_procs = {
 #else
     genl_status_update,
 #endif
-    genl_can_suspend_yes,
+    genl_can_suspend_no,
     godot_update_inventory,
     godot_ctrl_nhwindow,
 };
